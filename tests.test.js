@@ -1,0 +1,43 @@
+const test=require('node:test'),assert=require('node:assert/strict'),M=require('./model');
+test('seed includes required fictional floor rooms and appliance location',()=>{
+ const s=M.seed();assert.equal(M.metrics(s).rooms,7);assert.equal(s.appliances[0].roomId,'R-04');assert.equal(s.rooms.find(r=>r.id==='R-05').type,'Balcony');
+ assert.equal(s.rooms.find(r=>r.id==='R-02').access,'Attached washroom');assert.equal(s.rooms.find(r=>r.id==='R-06').type,'Common washroom');
+});
+test('room creation and inspection validate counts atomically',()=>{
+ const s=M.seed(),r=M.addRoom(s,{name:'Demo storage',type:'Other',access:''});assert.throws(()=>M.addRoom(s,{name:'Demo storage',type:'Other'}));
+ const data={roomId:r.id};for(const f of M.FIXTURES){data[f+'Total']=3;data[f+'Working']=2;}M.inspect(s,data);assert.deepEqual(r.fixtures.Fans,[3,2]);
+ assert.throws(()=>M.inspect(s,{...data,SwitchesWorking:4}));assert.deepEqual(r.fixtures.Fans,[3,2]);
+});
+test('appliance add/edit requires room and fictional model fields',()=>{
+ const s=M.seed();const data={name:'Demo washer',roomId:'R-04',model:'DEMO-123',condition:'Working',manual:'Example manual',part:'',warranty:'2028-01-01'};const row=M.addAppliance(s,data);
+ const edited=M.addAppliance(s,{...data,editId:row.id,condition:'Not working'});assert.equal(edited.id,row.id);assert.equal(s.appliances.length,3);
+ assert.throws(()=>M.addAppliance(s,{...data,roomId:'x'}));assert.throws(()=>M.addAppliance(s,{...data,warranty:'2028-02-30'}));
+});
+test('issue workflow and countdown reminders',()=>{
+ const s=M.seed(),i=M.addIssue(s,{roomId:'R-01',item:'Light',description:'Observed non-working light',priority:'Professional assessment'});M.resolveIssue(s,i.id);assert.equal(i.status,'Resolved');assert.throws(()=>M.resolveIssue(s,i.id));
+ const r=M.addReminder(s,{roomId:'R-01',title:'Review service record',due:'2027-01-01',interval:30});M.completeReminder(s,r.id,'2027-01-02');assert.equal(r.due,'2027-02-01');
+ assert.throws(()=>M.addReminder(s,{roomId:'R-01',title:'Demo',due:'2027-02-29',interval:1}));
+});
+test('parts cannot be marked purchased before confirmation; fictional service follows status',()=>{
+ const s=M.seed(),p=M.addPart(s,{item:'Model part',model:'DEMO-42',reference:'Confirm with qualified technician'});assert.throws(()=>M.setPart(s,p.id,'Purchased'));
+ M.setPart(s,p.id,'Confirmed by professional');M.setPart(s,p.id,'Purchased');assert.equal(p.status,'Purchased');
+ assert.throws(()=>M.addService(s,{category:'Electrician',name:'Not demo',area:'Area'}));
+ const r=M.addService(s,{category:'Electrician',name:'Fictional Contractor',area:'Illustrative area',reference:''});M.setService(s,r.id,'Scheduled');assert.equal(r.status,'Scheduled');
+});
+test('maintenance record and electricity ledger duplicate/amount checks',()=>{
+ const s=M.seed();M.addMaintenance(s,{date:'2027-01-05',roomId:'R-04',item:'Fridge',category:'Appliance technician',note:'Demo appointment recorded'});assert.equal(s.maintenance.length,2);
+ const b=M.addBill(s,{period:'2027-01',units:'100.5',amount:'795.25',due:'2027-02-07'});assert.equal(b.amount,795.25);assert.throws(()=>M.addBill(s,{period:'2027-01',units:0,amount:0,due:'2027-02-01'}));M.payBill(s,b.id);assert.equal(b.paid,true);
+ assert.throws(()=>M.addBill(s,{period:'2027-02',units:-1,amount:0,due:'2027-02-01'}));assert.equal(s.history.at(-1).type,'Bill');
+});
+test('CSV escapes fields and neutralizes formulas; storage falls back safely',()=>{
+ const s=M.seed();const store={v:null,getItem(){return this.v;},setItem(_,value){this.v=value;}};assert.equal(M.save(store,s),true);assert.deepEqual(M.load(store),s);store.v='bad';assert.deepEqual(M.load(store),M.seed());
+ const data=M.csv(['Name','Value'],[['a,b','say "yes"'],['formula','=NOW()']]);assert.equal(data.split('\r\n')[1],'"a,b","say ""yes"""');assert.equal(data.split('\r\n')[2],'"formula","'+String.fromCharCode(39)+'=NOW()"');
+});
+test('entry assets, ten visible buttons and map target references exist',()=>{
+ const fs=require('node:fs'),path=require('node:path'),html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'),app=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
+ const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length);
+ for(const [,id] of [...html.matchAll(/data-trigger="([^"]+)"/g),...app.matchAll(/\$\('([^']+)'\)/g)])assert.ok(ids.includes(id),id);
+ for(const [,filename] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert.ok(fs.existsSync(path.join(__dirname,filename)),filename);
+ assert.equal((html.match(/<b>\d\d<\/b>/g)||[]).length,10);
+ assert.equal((html.match(/data-room="R-/g)||[]).length,7);
+});
