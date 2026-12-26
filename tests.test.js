@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),M=require('./model');
-test('seed includes required fictional floor rooms and appliance location',()=>{
+test('seed includes required sample floor rooms and appliance location',()=>{
  const s=M.seed();assert.equal(M.metrics(s).rooms,7);assert.equal(s.appliances[0].roomId,'R-04');assert.equal(s.rooms.find(r=>r.id==='R-05').type,'Balcony');
  assert.equal(s.rooms.find(r=>r.id==='R-02').access,'Attached washroom');assert.equal(s.rooms.find(r=>r.id==='R-06').type,'Common washroom');
 });
@@ -8,7 +8,7 @@ test('room creation and inspection validate counts atomically',()=>{
  const data={roomId:r.id};for(const f of M.FIXTURES){data[f+'Total']=3;data[f+'Working']=2;}M.inspect(s,data);assert.deepEqual(r.fixtures.Fans,[3,2]);
  assert.throws(()=>M.inspect(s,{...data,SwitchesWorking:4}));assert.deepEqual(r.fixtures.Fans,[3,2]);
 });
-test('appliance add/edit requires room and fictional model fields',()=>{
+test('appliance add/edit requires room and sample model fields',()=>{
  const s=M.seed();const data={name:'Demo washer',roomId:'R-04',model:'DEMO-123',condition:'Working',manual:'Example manual',part:'',warranty:'2028-01-01'};const row=M.addAppliance(s,data);
  const edited=M.addAppliance(s,{...data,editId:row.id,condition:'Not working'});assert.equal(edited.id,row.id);assert.equal(s.appliances.length,3);
  assert.throws(()=>M.addAppliance(s,{...data,roomId:'x'}));assert.throws(()=>M.addAppliance(s,{...data,warranty:'2028-02-30'}));
@@ -18,11 +18,11 @@ test('issue workflow and countdown reminders',()=>{
  const r=M.addReminder(s,{roomId:'R-01',title:'Review service record',due:'2027-01-01',interval:30});M.completeReminder(s,r.id,'2027-01-02');assert.equal(r.due,'2027-02-01');
  assert.throws(()=>M.addReminder(s,{roomId:'R-01',title:'Demo',due:'2027-02-29',interval:1}));
 });
-test('parts cannot be marked purchased before confirmation; fictional service follows status',()=>{
+test('parts cannot be marked purchased before confirmation; sample service follows status',()=>{
  const s=M.seed(),p=M.addPart(s,{item:'Model part',model:'DEMO-42',reference:'Confirm with qualified technician'});assert.throws(()=>M.setPart(s,p.id,'Purchased'));
  M.setPart(s,p.id,'Confirmed by professional');M.setPart(s,p.id,'Purchased');assert.equal(p.status,'Purchased');
  assert.throws(()=>M.addService(s,{category:'Electrician',name:'Not demo',area:'Area'}));
- const r=M.addService(s,{category:'Electrician',name:'Fictional Contractor',area:'Illustrative area',reference:''});M.setService(s,r.id,'Scheduled');assert.equal(r.status,'Scheduled');
+ const r=M.addService(s,{category:'Electrician',name:'Sample Contractor',area:'Illustrative area',reference:''});M.setService(s,r.id,'Scheduled');assert.equal(r.status,'Scheduled');
 });
 test('maintenance record and electricity ledger duplicate/amount checks',()=>{
  const s=M.seed();M.addMaintenance(s,{date:'2027-01-05',roomId:'R-04',item:'Fridge',category:'Appliance technician',note:'Demo appointment recorded'});assert.equal(s.maintenance.length,2);
@@ -39,5 +39,55 @@ test('entry assets, ten visible buttons and map target references exist',()=>{
  for(const [,id] of [...html.matchAll(/data-trigger="([^"]+)"/g),...app.matchAll(/\$\('([^']+)'\)/g)])assert.ok(ids.includes(id),id);
  for(const [,filename] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert.ok(fs.existsSync(path.join(__dirname,filename)),filename);
  assert.equal((html.match(/<b>\d\d<\/b>/g)||[]).length,10);
- assert.equal((html.match(/data-room="R-/g)||[]).length,7);
+ assert.equal((html.match(/data-room="R-/g)||[]).length,7);assert.match(html,/Share ideas in Discussions/);assert.match(html,/hero.svg/);assert.match(html,/id="dashboard-charts"/);
+});
+
+const vm=require('node:vm');
+const guideSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'guide.js'),'utf8');
+test('first-visit walkthrough steps, skip, reopen, finish and dismissal persist', () => {
+  const elements = new Map(), stored = new Map();
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, {
+      id, handlers: {}, style: {}, open: false, textContent: '', disabled: false,
+      addEventListener(event, cb) { this.handlers[event] = cb; },
+      showModal() { this.open = true; },
+      close() { this.open = false; this.handlers.close?.(); },
+      focus() { this.focused = true; }, setAttribute() {},
+    });
+    return elements.get(id);
+  };
+  const doc = {readyState:'complete', body:get('body'), getElementById:get, activeElement:get('body'), querySelector:()=>get('heading')};
+  const location = {hash:'#overview'};
+  const context = {document:doc, location, window:{localStorage:{getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v)}}};
+  vm.runInNewContext(guideSource, context);
+  assert.equal(get('welcome-guide').open,true);
+  assert.match(get('guide-progress').textContent,/Step 1 of 8/);
+  assert.equal(get('guide-back').disabled,true);
+  get('guide-next').handlers.click();
+  assert.match(get('guide-progress').textContent,/Step 2 of 8/);
+  assert.notEqual(location.hash,'#overview');
+  get('guide-back').handlers.click();
+  assert.equal(location.hash,'#overview');
+  get('guide-skip').handlers.click();
+  assert.equal(get('welcome-guide').open,false);assert.ok([...stored.values()].includes('seen'));
+  vm.runInNewContext(guideSource,context);
+  assert.equal(get('welcome-guide').open,false);
+  get('open-guide').handlers.click();
+  assert.equal(get('welcome-guide').open,true);
+  for(let i=0;i<7;i++)get('guide-next').handlers.click();
+  assert.match(get('guide-progress').textContent,/Step 8 of 8/);
+  assert.equal(get('guide-next').textContent,'Finish');
+  get('guide-next').handlers.click();
+  assert.equal(get('welcome-guide').open,false);
+  assert.equal(get('heading').focused,true);
+});
+
+test('dashboard charts use current fixture, issue and electricity records',()=>{
+ const s=M.seed(),d=M.dashboardData(s);
+ assert.equal(d.fixtures.reduce((n,r)=>n+r.total,0),M.metrics(s).fixtures);
+ assert.equal(d.issues.find(x=>x.label==='Open').value,M.metrics(s).openIssues);
+ assert.deepEqual(d.usage.map(r=>r.value),[145,159]);
+ M.resolveIssue(s,s.issues[0].id);assert.equal(M.dashboardData(s).issues.find(x=>x.label==='Open').value,0);
+ const room=s.rooms[0],updates={roomId:room.id};for(const key of M.FIXTURES){updates[key+'Total']=room.fixtures[key][0];updates[key+'Working']=0;}M.inspect(s,updates);
+ assert.ok(M.dashboardData(s).fixtures.reduce((n,r)=>n+r.working,0)<d.fixtures.reduce((n,r)=>n+r.working,0));
 });

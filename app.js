@@ -21,9 +21,24 @@ function renderDetail(){
  const box=$('room-details');box.replaceChildren(el('h3',r.name),el('p',r.type+' · '+r.access,'muted'),el('p',M.FIXTURES.map(f=>f+': '+r.fixtures[f][1]+'/'+r.fixtures[f][0]+' working').join(' · ')));
  const items=state.appliances.filter(a=>a.roomId===r.id);box.append(el('p',items.length?items.map(a=>a.name+' ('+a.condition+')').join(', '):'No appliances recorded.','muted'),btn('Inspect this room',()=>inspectDialog(r)));
 }
+function chart(title,subtitle,rows,format=String){
+ const card=el('article',undefined,'dashboard-chart');card.append(el('h3',title),el('p',subtitle,'muted'));
+ const max=Math.max(1,...rows.map(r=>r.total??r.value));
+ const list=el('div');list.setAttribute('role','list');card.append(list);
+ if(!rows.length){list.append(el('p','No records available for this chart.','muted'));return card}
+ rows.forEach((r,i)=>{
+  const box=el('div',undefined,'chart-row');box.setAttribute('role','listitem');
+  const heading=el('div',undefined,'chart-label');heading.append(el('span',r.label),el('strong',r.total!==undefined?r.working+' / '+r.total+' recorded working':format(r.value)));box.append(heading);
+  const track=el('div',undefined,'chart-track');track.setAttribute('aria-hidden','true');
+  if(r.total!==undefined){const fill=el('span',undefined,'chart-fill');fill.style.width=(r.total?100*r.working/r.total:0)+'%';track.append(fill);const review=el('span',undefined,'chart-review');review.style.width=(r.total?100*r.review/r.total:0)+'%';track.append(review)}
+  else {const fill=el('span',undefined,'chart-fill chart-color-'+i%3);fill.style.width=(r.value/max*100)+'%';track.append(fill)}
+  box.append(track);list.append(box);
+ });return card;
+}
+function renderCharts(){const d=M.dashboardData(state);$('dashboard-charts').replaceChildren(chart('Fixture condition','Working counts vs total recorded in each category',d.fixtures),chart('Issue follow-up','Current open and resolved observation records',d.issues),chart('Electricity usage','Up to six most recent recorded months (kWh)',d.usage,v=>v+' kWh'));}
 function render(){
  const m=M.metrics(state);$('metrics').replaceChildren(metric('Rooms',m.rooms),metric('Fixtures working',m.working+' / '+m.fixtures),metric('Open issues',m.openIssues),metric('Unpaid bills (INR)',m.unpaid.toFixed(2)));
- renderDetail();
+ renderCharts();renderDetail();
  table('room-rows',state.rooms,7,(tr,r)=>{cell(tr,r.name);cell(tr,r.type+' · '+r.access);M.FIXTURES.forEach(f=>cell(tr,r.fixtures[f][1]+' / '+r.fixtures[f][0]));cell(tr).append(btn('View',()=>{selected=r.id;renderDetail();location.hash='floor';}),btn('Inspect',()=>inspectDialog(r)));});
  $('appliance-rows').replaceChildren();
  for(const a of state.appliances){const card=el('article',undefined,'card');card.append(el('h3',a.name),pill(a.condition,a.condition!=='Working'),el('p','Room: '+rn(a.roomId)),el('p','Model: '+a.model),el('p','Warranty: '+(a.warranty||'Not recorded')),el('p','Manual: '+(a.manual||'Not recorded')),el('p','Part: '+(a.part||'Not recorded')),btn('Edit',()=>applianceDialog(a)));$('appliance-rows').append(card);}
@@ -44,29 +59,30 @@ function field(name,label,type='text',options=[],value='',required=true){
  n.name=name;n.required=required;wrap.append(n);$('fields').append(wrap);return n;
 }
 function dialog(title,build,submit){$('dialog-title').textContent=title;$('fields').replaceChildren();$('form-error').textContent='';build();handler=submit;$('dialog').showModal();$('fields').querySelector('input,select')?.focus();}
-function roomField(current=''){field('roomId','Fictional room','select',rowOptions(),current);}
+function roomField(current=''){field('roomId','Sample room','select',rowOptions(),current);}
 function inspectDialog(r){dialog('Inspect '+r.name,()=>{roomField(r.id);$('fields').querySelector('select').disabled=true;for(const f of M.FIXTURES){field(f+'Total',f+' total count','number',[],r.fixtures[f][0]);field(f+'Working',f+' working count','number',[],r.fixtures[f][1]);}},data=>M.inspect(state,{...data,roomId:r.id}));}
-function applianceDialog(a){dialog(a?'Edit fictional appliance':'Register fictional appliance',()=>{field('name','Appliance/item label','text',[],a?.name);roomField(a?.roomId);field('model','Fictional model','text',[],a?.model);field('condition','Condition','select',M.CONDITIONS,a?.condition);field('warranty','Warranty end (optional)','date',[],a?.warranty,false);field('manual','Manufacturer manual reference (optional)','text',[],a?.manual,false);field('part','Part reference to verify (optional)','text',[],a?.part,false);},data=>M.addAppliance(state,{...data,editId:a?.id}));}
-$('add-room').addEventListener('click',()=>dialog('Register room',()=>{field('name','Fictional room name');field('type','Type','select',M.TYPES);field('access','Washroom access or room relation (optional)','text',[],'',false);},data=>M.addRoom(state,data)));
+function applianceDialog(a){dialog(a?'Edit sample appliance':'Register sample appliance',()=>{field('name','Appliance/item label','text',[],a?.name);roomField(a?.roomId);field('model','Sample model','text',[],a?.model);field('condition','Condition','select',M.CONDITIONS,a?.condition);field('warranty','Warranty end (optional)','date',[],a?.warranty,false);field('manual','Manufacturer manual reference (optional)','text',[],a?.manual,false);field('part','Part reference to verify (optional)','text',[],a?.part,false);},data=>M.addAppliance(state,{...data,editId:a?.id}));}
+$('add-room').addEventListener('click',()=>dialog('Register room',()=>{field('name','Sample room name');field('type','Type','select',M.TYPES);field('access','Washroom access or room relation (optional)','text',[],'',false);},data=>M.addRoom(state,data)));
 $('add-appliance').addEventListener('click',()=>applianceDialog());
 $('add-issue').addEventListener('click',()=>dialog('Record broken item or condition concern',()=>{roomField();field('item','Item');field('description','Non-invasive observation; no personal or repair details');field('priority','Follow-up','select',M.PRIORITIES);},data=>M.addIssue(state,data)));
 $('add-reminder').addEventListener('click',()=>dialog('Recurring check reminder',()=>{roomField();field('title','Check description');field('due','Next due date','date',[],M.today());const n=field('interval','Repeat every (days)','number',[],30);n.min='1';n.max='365';},data=>M.addReminder(state,data)));
-$('add-maintenance').addEventListener('click',()=>dialog('Record fictional service visit',()=>{roomField();field('date','Service date','date',[],M.today());field('item','Item');field('category','Service category','select',M.SERVICES);field('note','Safe administrative note (no repair steps or personal information)');},data=>M.addMaintenance(state,data)));
-$('add-part').addEventListener('click',()=>dialog('Add part purchase checklist item',()=>{field('item','Part description');field('model','Fictional model');field('reference','Compatibility or manufacturer manual reference to confirm');},data=>M.addPart(state,data)));
-$('add-service').addEventListener('click',()=>dialog('Add fictional service directory entry',()=>{field('category','Service category','select',M.SERVICES);field('name','Provider name (must begin Fictional)','text',[],'Fictional ');field('area','Illustrative area (no real address)');field('reference','Example reference, no contact details','text',[],'',false);},data=>M.addService(state,data)));
-$('add-bill').addEventListener('click',()=>dialog('Add fictional electricity bill',()=>{field('period','Billing month','month');field('units','Electricity usage (kWh)','number');field('amount','Amount (INR)','number');field('due','Due date','date',[],M.today());},data=>M.addBill(state,data)));
+$('add-maintenance').addEventListener('click',()=>dialog('Record sample service visit',()=>{roomField();field('date','Service date','date',[],M.today());field('item','Item');field('category','Service category','select',M.SERVICES);field('note','Safe administrative note (no repair steps or personal information)');},data=>M.addMaintenance(state,data)));
+$('add-part').addEventListener('click',()=>dialog('Add part purchase checklist item',()=>{field('item','Part description');field('model','Sample model');field('reference','Compatibility or manufacturer manual reference to confirm');},data=>M.addPart(state,data)));
+$('add-service').addEventListener('click',()=>dialog('Add sample service directory entry',()=>{field('category','Service category','select',M.SERVICES);field('name','Provider name (must begin Sample)','text',[],'Sample ');field('area','Illustrative area (no real address)');field('reference','Example reference, no contact details','text',[],'',false);},data=>M.addService(state,data)));
+$('add-bill').addEventListener('click',()=>dialog('Add sample electricity bill',()=>{field('period','Billing month','month');field('units','Electricity usage (kWh)','number');field('amount','Amount (INR)','number');field('due','Due date','date',[],M.today());},data=>M.addBill(state,data)));
 $('form').addEventListener('submit',e=>{e.preventDefault();try{handler(Object.fromEntries(new FormData($('form'))));const ok=M.save(storage,state);$('dialog').close();render();notice(ok?'Demo record saved':'Saved only until reload');}catch(error){$('form-error').textContent=error.message;}});
 for(const k of ['close','cancel'])$(k).addEventListener('click',()=>$('dialog').close());
 document.querySelectorAll('[data-room]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.room;renderDetail();}));
 document.querySelectorAll('[data-trigger]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.trigger).click()));
-$('reset').addEventListener('click',()=>{if(confirm('Restore all fictional sample records and discard your local changes?')){state=M.seed();selected='R-01';M.save(storage,state);render();notice('Demo reset');}});
+$('reset').addEventListener('click',()=>{if(confirm('Restore all sample records and discard your local changes?')){state=M.seed();selected='R-01';M.save(storage,state);render();notice('Demo reset');}});
 function download(key){let headers,rows;
   if(key==='rooms'){headers=['Room','Type','Access',...M.FIXTURES.flatMap(f=>[f+' total',f+' working'])];rows=state.rooms.map(r=>[r.name,r.type,r.access,...M.FIXTURES.flatMap(f=>r.fixtures[f])]);}
-  else if(key==='appliances'){headers=['Item','Room','Fictional model','Warranty','Condition','Manual','Part'];rows=state.appliances.map(a=>[a.name,rn(a.roomId),a.model,a.warranty,a.condition,a.manual,a.part]);}
+  else if(key==='appliances'){headers=['Item','Room','Sample model','Warranty','Condition','Manual','Part'];rows=state.appliances.map(a=>[a.name,rn(a.roomId),a.model,a.warranty,a.condition,a.manual,a.part]);}
   else if(key==='bills'){headers=['Period','kWh','Amount (INR)','Due','Paid'];rows=state.bills.map(b=>[b.period,b.units,b.amount,b.due,b.paid?'Yes':'No']);}
   else{headers=['Date','Event','Description'];rows=state.history.map(r=>[r.date,r.type,r.description]);}
-  const url=URL.createObjectURL(new Blob([M.csv(headers,rows)],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='nestledger-'+key+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notice('Fictional '+key+' CSV exported');
+  const url=URL.createObjectURL(new Blob([M.csv(headers,rows)],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='nestledger-'+key+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notice('Sample '+key+' CSV exported');
 }
 document.querySelectorAll('[data-export]').forEach(b=>b.addEventListener('click',()=>download(b.dataset.export)));
+$('welcome-guide-open').addEventListener('click',()=>$('open-guide').click());
 render();
 })();
