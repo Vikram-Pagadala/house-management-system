@@ -106,7 +106,8 @@
   });
   function initialize() {
     // First-time deep links still receive the guide; opening it does not move the current view.
-    if (!seen()) open();
+    if (!seen() && !document.body?.hasAttribute?.('data-workspace-locked')) open();
+    window.addEventListener?.('workspace:entered',()=>{if(!seen())open();});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, {once:true});
   else initialize();

@@ -74,7 +74,7 @@ $('form').addEventListener('submit',e=>{e.preventDefault();try{handler(Object.fr
 for(const k of ['close','cancel'])$(k).addEventListener('click',()=>$('dialog').close());
 document.querySelectorAll('[data-room]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.room;renderDetail();}));
 document.querySelectorAll('[data-trigger]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.trigger).click()));
-$('reset').addEventListener('click',()=>{if(confirm('Restore all sample records and discard your local changes?')){state=M.seed();selected='R-01';M.save(storage,state);render();notice('Demo reset');}});
+$('reset').addEventListener('click',()=>{if(confirm('Restore all sample records and discard your local changes?')){state=M.seed();selected='R-01';M.save(storage,state);render();notice('Sample records restored');window.dispatchEvent?.(new Event('workspace:reset'));}});
 function download(key){let headers,rows;
   if(key==='rooms'){headers=['Room','Type','Access',...M.FIXTURES.flatMap(f=>[f+' total',f+' working'])];rows=state.rooms.map(r=>[r.name,r.type,r.access,...M.FIXTURES.flatMap(f=>r.fixtures[f])]);}
   else if(key==='appliances'){headers=['Item','Room','Sample model','Warranty','Condition','Manual','Part'];rows=state.appliances.map(a=>[a.name,rn(a.roomId),a.model,a.warranty,a.condition,a.manual,a.part]);}

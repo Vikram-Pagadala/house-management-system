@@ -91,3 +91,5 @@ test('dashboard charts use current fixture, issue and electricity records',()=>{
  const room=s.rooms[0],updates={roomId:room.id};for(const key of M.FIXTURES){updates[key+'Total']=room.fixtures[key][0];updates[key+'Working']=0;}M.inspect(s,updates);
  assert.ok(M.dashboardData(s).fixtures.reduce((n,r)=>n+r.working,0)<d.fixtures.reduce((n,r)=>n+r.working,0));
 });
+
+require('./workspace.test.cjs');

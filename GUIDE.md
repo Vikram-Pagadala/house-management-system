@@ -61,3 +61,8 @@ Enter illustrative billing periods, kWh, amounts and due dates. Mark a sample bi
 ## Reset and privacy
 
 Use Reset data in the page header to restore the initial sample records. Never enter a real home address, measured floor plan, real contacts, keys, actual utility accounts, or private serial numbers. The system does not perform payments, schedule real providers or offer electrical/appliance repair instructions. Seek qualified professional help and manufacturer guidance for actual issues.
+
+
+## Workspace access and appointments
+
+The home page uses a shared public sample account: `admin@nestledger.com` / `Admin#3696`. This is a browser-local interface, **not authentication**. No sensitive or personal information should be entered. Open the workspace to see responsive dashboards, workflow shortcuts and the appointment calendar. Choose a service, location, future date and time; duplicate scheduled slots at the same location are rejected. The map illustrates sample zones and selecting a zone fills the appointment location. Complete eligible appointments or cancel pending ones. Records remain in local browser storage; no provider is contacted. Sign out returns to the home page; Reset restores the sample records and calendar. Maps are schematic, not navigable addresses.

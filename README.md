@@ -61,3 +61,8 @@ No package installation. The tests use Node.js built-in test runner (Node 20+); 
 Use GitHub Discussions for feature ideas and feedback, and Issues for real reproducible bugs. No starter issues are automatically seeded. Possible roadmap discussion topics include accessibility testing, optional sample appliance category filters, charting bill trends, improved CSV export options, and printable sample inspections.
 
 See [CONTRIBUTING](CONTRIBUTING.md), [CODE_OF_CONDUCT](CODE_OF_CONDUCT.md), [SECURITY](SECURITY.md) and [LICENSE](LICENSE).
+
+
+## Workspace access and appointments
+
+The home page uses a shared public sample account: `admin@nestledger.com` / `Admin#3696`. This is a browser-local interface, **not authentication**. No sensitive or personal information should be entered. Open the workspace to see responsive dashboards, workflow shortcuts and the appointment calendar. Choose a service, location, future date and time; duplicate scheduled slots at the same location are rejected. The map illustrates sample zones and selecting a zone fills the appointment location. Complete eligible appointments or cancel pending ones. Records remain in local browser storage; no provider is contacted. Sign out returns to the home page; Reset restores the sample records and calendar. Maps are schematic, not navigable addresses.
