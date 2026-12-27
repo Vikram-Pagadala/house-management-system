@@ -50,26 +50,31 @@ test('first-visit walkthrough steps, skip, reopen, finish and dismissal persist'
     if (!elements.has(id)) elements.set(id, {
       id, handlers: {}, style: {}, open: false, textContent: '', disabled: false,
       addEventListener(event, cb) { this.handlers[event] = cb; },
-      showModal() { this.open = true; },
+      show() { this.open = true; },
+      append() {}, scrollIntoView() { this.scrolled=true; },
+      classList: {add(x){this.active=x},remove(){this.active=null}},
       close() { this.open = false; this.handlers.close?.(); },
       focus() { this.focused = true; }, setAttribute() {},
     });
     return elements.get(id);
   };
-  const doc = {readyState:'complete', body:get('body'), getElementById:get, activeElement:get('body'), querySelector:()=>get('heading')};
+  const doc = {readyState:'complete', body:get('body'), getElementById:get, activeElement:get('body'), createElement:()=>get('arrow'), querySelector:()=>get('heading')};
   const location = {hash:'#overview'};
-  const context = {document:doc, location, window:{localStorage:{getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v)}}};
+  const context = {document:doc, location, setTimeout:f=>f(), window:{addEventListener(){},localStorage:{getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v)}}};
   vm.runInNewContext(guideSource, context);
   assert.equal(get('welcome-guide').open,true);
   assert.match(get('guide-progress').textContent,/Step 1 of 8/);
   assert.equal(get('guide-back').disabled,true);
   get('guide-next').handlers.click();
   assert.match(get('guide-progress').textContent,/Step 2 of 8/);
+  assert.equal(get('heading').classList.active,'apple-guide-target');
+  assert.equal(get('heading').scrolled,true);
+  get('guide-explore').handlers.click();assert.equal(get('heading').focused,true);
   assert.notEqual(location.hash,'#overview');
   get('guide-back').handlers.click();
   assert.equal(location.hash,'#overview');
   get('guide-skip').handlers.click();
-  assert.equal(get('welcome-guide').open,false);assert.ok([...stored.values()].includes('seen'));
+  assert.equal(get('welcome-guide').open,false);assert.ok([...stored.values()].includes('seen'));assert.equal(get('heading').classList.active,null);
   vm.runInNewContext(guideSource,context);
   assert.equal(get('welcome-guide').open,false);
   get('open-guide').handlers.click();
