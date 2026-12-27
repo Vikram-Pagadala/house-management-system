@@ -37,7 +37,7 @@ test('entry assets, ten visible buttons and map target references exist',()=>{
  const fs=require('node:fs'),path=require('node:path'),html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'),app=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length);
  for(const [,id] of [...html.matchAll(/data-trigger="([^"]+)"/g),...app.matchAll(/\$\('([^']+)'\)/g)])assert.ok(ids.includes(id),id);
- for(const [,filename] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert.ok(fs.existsSync(path.join(__dirname,filename)),filename);
+ for(const [,filename] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert.ok(fs.existsSync(path.join(__dirname,filename.split("?")[0])),filename);
  assert.equal((html.match(/<b>\d\d<\/b>/g)||[]).length,10);
  assert.equal((html.match(/data-room="R-/g)||[]).length,7);assert.match(html,/Share ideas in Discussions/);assert.match(html,/hero.svg/);assert.match(html,/id="dashboard-charts"/);
 });
