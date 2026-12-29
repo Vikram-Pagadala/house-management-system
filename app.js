@@ -46,7 +46,11 @@ function render(){
  table('issue-rows',state.issues,5,(tr,r)=>{cell(tr,r.item+' · '+rn(r.roomId));cell(tr,r.description,'long');cell(tr,r.priority);cell(tr).append(pill(r.status,r.status==='Open'));const td=cell(tr);if(r.status==='Open')td.append(btn('Mark resolved',()=>change(()=>M.resolveIssue(state,r.id),'Issue marked resolved')));else td.textContent='Closed';});
  table('reminder-rows',state.reminders,4,(tr,r)=>{cell(tr,r.title+' · '+rn(r.roomId));cell(tr,r.due);cell(tr,r.interval+' days');const td=cell(tr);td.append(pill(r.due<=M.today()?'Due':'Upcoming',r.due<=M.today()),btn('Complete & reschedule',()=>change(()=>M.completeReminder(state,r.id),'Next check scheduled')));});
  $('tools').replaceChildren(...M.TOOLS.map(x=>el('li',x)));
- table('maintenance-rows',state.maintenance.slice().reverse(),4,(tr,r)=>{cell(tr,r.date);cell(tr,r.item+' · '+rn(r.roomId));cell(tr,r.category);cell(tr,r.note,'long');});
+ table('maintenance-rows',state.maintenance.slice().reverse(),4,(tr,r)=>{
+  const room=rn(r.roomId);
+  Object.assign(tr.dataset,{date:r.date,roomId:r.roomId,roomName:room});
+  cell(tr,r.date);cell(tr,r.item+' · '+room);cell(tr,r.category);cell(tr,r.note,'long');
+ });
  table('part-rows',state.parts,3,(tr,r)=>{cell(tr,r.item+' / '+r.model);cell(tr,r.reference,'long');const control=select(['To confirm','Confirmed by professional','Purchased'],r.status);control.setAttribute('aria-label','Checklist status for '+r.item);control.addEventListener('change',()=>{change(()=>M.setPart(state,r.id,control.value),'Checklist updated');control.value=r.status;});cell(tr).append(control);});
  $('service-rows').replaceChildren();
  for(const r of state.services){const card=el('article',undefined,'card');card.append(el('h3',r.category),el('p',r.name),el('p',r.area),el('p',r.reference));const control=select(['Not contacted','Scheduled','Completed'],r.status);control.setAttribute('aria-label','Service status for '+r.name);control.addEventListener('change',()=>change(()=>M.setService(state,r.id,control.value),'Service follow-up status saved'));card.append(control);$('service-rows').append(card);}

@@ -44,6 +44,8 @@ Log observed condition issues, mark follow-up status, and create recurring calen
 
 The maintenance section records professional visits, a non-invasive preparation checklist, and parts references that require professional compatibility confirmation.
 
+Under **Maintenance history**, choose a service month and room to narrow the list to matching visits. The menus show months and rooms with recorded visits. **Reset filters** clears the selections, date range and search without deleting any records.
+
 **Try it:** Record an illustrative service visit or add a part reference. Mark a part confirmed before changing its local purchase flag; no actual purchase occurs.
 
 ### 7. Manage sample service directory
