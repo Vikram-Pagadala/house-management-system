@@ -24,6 +24,19 @@ test('parts cannot be marked purchased before confirmation; sample service follo
  assert.throws(()=>M.addService(s,{category:'Electrician',name:'Not demo',area:'Area'}));
  const r=M.addService(s,{category:'Electrician',name:'Sample Contractor',area:'Illustrative area',reference:''});M.setService(s,r.id,'Scheduled');assert.equal(r.status,'Scheduled');
 });
+test('maintenance filters combine the calendar month and room without changing history',()=>{
+ const s=M.seed();
+ const visit=(date,roomId)=>M.addMaintenance(s,{date,roomId,item:'Sample item',category:'General maintenance',note:'Demo visit'});
+ const a=visit('2026-12-31','R-01'),b=visit('2027-01-01','R-01'),c=visit('2027-01-31','R-02'),d=visit('2028-01-01','R-01');
+ const before=JSON.stringify(s);
+ const filter=(month,room)=>s.maintenance.filter(r=>M.matchesMaintenance(r,month,room));
+ assert.deepEqual(filter('2027-01',''),[b,c]);
+ assert.deepEqual(filter('','R-01'),[a,b,d]);
+ assert.deepEqual(filter('2027-01','R-01'),[b]);
+ assert.deepEqual(filter('2026-12','R-02'),[]);
+ assert.deepEqual(filter('',''),s.maintenance);
+ assert.equal(JSON.stringify(s),before);
+});
 test('maintenance record and electricity ledger duplicate/amount checks',()=>{
  const s=M.seed();M.addMaintenance(s,{date:'2027-01-05',roomId:'R-04',item:'Fridge',category:'Appliance technician',note:'Demo appointment recorded'});assert.equal(s.maintenance.length,2);
  const b=M.addBill(s,{period:'2027-01',units:'100.5',amount:'795.25',due:'2027-02-07'});assert.equal(b.amount,795.25);assert.throws(()=>M.addBill(s,{period:'2027-01',units:0,amount:0,due:'2027-02-01'}));M.payBill(s,b.id);assert.equal(b.paid,true);
