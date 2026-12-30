@@ -5,7 +5,7 @@ let state=M.load(storage),selected='R-01',handler,timeout;
 const $=id=>document.getElementById(id);
 function el(tag,content,cls){const n=document.createElement(tag);if(content!==undefined)n.textContent=content;if(cls)n.className=cls;return n;}
 function notice(message){$('toast').textContent=message;clearTimeout(timeout);timeout=setTimeout(()=>$('toast').textContent='',4500);}
-function change(fn,message){try{fn();const ok=M.save(storage,state);render();notice(message+(ok?'':' · saved only until reload'));}catch(error){notice(error.message);}}
+function change(fn,message){try{fn();const ok=M.save(storage,state);render();notice(message+(ok?'':' · saved only until reload'));globalThis.PortfolioMotion?.feedback($('toast'),ok?'success':'info');}catch(error){notice(error.message);globalThis.PortfolioMotion?.feedback($('toast'),'error');}}
 function btn(label,fn,cls='secondary small'){const b=el('button',label,cls);b.type='button';b.addEventListener('click',fn);return b;}
 function opt(value,label=value){const o=el('option',label);o.value=value;return o;}
 function select(values,current){const s=el('select');values.forEach(v=>s.append(Array.isArray(v)?opt(v[0],v[1]):opt(v)));if(current!==undefined)s.value=current;return s;}
