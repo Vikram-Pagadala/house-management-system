@@ -3,6 +3,7 @@
 const M=window.NestLedger, storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
 let state=M.load(storage),selected='R-01',handler,timeout;
 const $=id=>document.getElementById(id);
+const rupee=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 function el(tag,content,cls){const n=document.createElement(tag);if(content!==undefined)n.textContent=content;if(cls)n.className=cls;return n;}
 function notice(message){$('toast').textContent=message;clearTimeout(timeout);timeout=setTimeout(()=>$('toast').textContent='',4500);}
 function change(fn,message){try{fn();const ok=M.save(storage,state);render();notice(message+(ok?'':' · saved only until reload'));globalThis.PortfolioMotion?.feedback($('toast'),ok?'success':'info');}catch(error){notice(error.message);globalThis.PortfolioMotion?.feedback($('toast'),'error');}}
@@ -37,7 +38,7 @@ function chart(title,subtitle,rows,format=String){
 }
 function renderCharts(){const d=M.dashboardData(state);$('dashboard-charts').replaceChildren(chart('Fixture condition','Working counts vs total recorded in each category',d.fixtures),chart('Issue follow-up','Current open and resolved observation records',d.issues),chart('Electricity usage','Up to six most recent recorded months (kWh)',d.usage,v=>v+' kWh'));}
 function render(){
- const m=M.metrics(state);$('metrics').replaceChildren(metric('Rooms',m.rooms),metric('Fixtures working',m.working+' / '+m.fixtures),metric('Open issues',m.openIssues),metric('Unpaid bills (INR)',m.unpaid.toFixed(2)));
+ const m=M.metrics(state);$('metrics').replaceChildren(metric('Rooms',m.rooms),metric('Fixtures working',m.working+' / '+m.fixtures),metric('Open issues',m.openIssues),metric('Unpaid bills (INR)',rupee(m.unpaid)));
  renderCharts();renderDetail();
  table('room-rows',state.rooms,7,(tr,r)=>{cell(tr,r.name);cell(tr,r.type+' · '+r.access);M.FIXTURES.forEach(f=>cell(tr,r.fixtures[f][1]+' / '+r.fixtures[f][0]));cell(tr).append(btn('View',()=>{selected=r.id;renderDetail();location.hash='floor';}),btn('Inspect',()=>inspectDialog(r)));});
  $('appliance-rows').replaceChildren();
@@ -54,7 +55,7 @@ function render(){
  table('part-rows',state.parts,3,(tr,r)=>{cell(tr,r.item+' / '+r.model);cell(tr,r.reference,'long');const control=select(['To confirm','Confirmed by professional','Purchased'],r.status);control.setAttribute('aria-label','Checklist status for '+r.item);control.addEventListener('change',()=>{change(()=>M.setPart(state,r.id,control.value),'Checklist updated');control.value=r.status;});cell(tr).append(control);});
  $('service-rows').replaceChildren();
  for(const r of state.services){const card=el('article',undefined,'card');card.append(el('h3',r.category),el('p',r.name),el('p',r.area),el('p',r.reference));const control=select(['Not contacted','Scheduled','Completed'],r.status);control.setAttribute('aria-label','Service status for '+r.name);control.addEventListener('change',()=>change(()=>M.setService(state,r.id,control.value),'Service follow-up status saved'));card.append(control);$('service-rows').append(card);}
- table('bill-rows',state.bills.slice().sort((a,b)=>b.period.localeCompare(a.period)),6,(tr,b)=>{cell(tr,b.period);cell(tr,String(b.units));cell(tr,b.amount.toFixed(2));cell(tr,b.due);cell(tr).append(pill(b.paid?'Paid':'Unpaid',!b.paid));const td=cell(tr);if(!b.paid)td.append(btn('Mark paid',()=>change(()=>M.payBill(state,b.id),'Demo bill marked paid')));else td.textContent='Recorded';});
+ table('bill-rows',state.bills.slice().sort((a,b)=>b.period.localeCompare(a.period)),6,(tr,b)=>{cell(tr,b.period);cell(tr,String(b.units));cell(tr,rupee(b.amount));cell(tr,b.due);cell(tr).append(pill(b.paid?'Paid':'Unpaid',!b.paid));const td=cell(tr);if(!b.paid)td.append(btn('Mark paid',()=>change(()=>M.payBill(state,b.id),'Demo bill marked paid')));else td.textContent='Recorded';});
  table('history-rows',state.history.slice().reverse(),3,(tr,r)=>{cell(tr,r.date);cell(tr,r.type);cell(tr,r.description,'long');});
 }
 function field(name,label,type='text',options=[],value='',required=true){
