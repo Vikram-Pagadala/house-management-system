@@ -37,7 +37,9 @@ function chart(title,subtitle,rows,format=String){
  });return card;
 }
 function renderCharts(){const d=M.dashboardData(state);$('dashboard-charts').replaceChildren(chart('Fixture condition','Working counts vs total recorded in each category',d.fixtures),chart('Issue follow-up','Current open and resolved observation records',d.issues),chart('Electricity usage','Up to six most recent recorded months (kWh)',d.usage,v=>v+' kWh'));}
+let refreshReport;
 function render(){
+ refreshReport?.();
  const m=M.metrics(state);$('metrics').replaceChildren(metric('Rooms',m.rooms),metric('Fixtures working',m.working+' / '+m.fixtures),metric('Open issues',m.openIssues),metric('Unpaid bills (INR)',rupee(m.unpaid)));
  renderCharts();renderDetail();
  table('room-rows',state.rooms,7,(tr,r)=>{cell(tr,r.name);cell(tr,r.type+' · '+r.access);M.FIXTURES.forEach(f=>cell(tr,r.fixtures[f][1]+' / '+r.fixtures[f][0]));cell(tr).append(btn('View',()=>{selected=r.id;renderDetail();location.hash='floor';}),btn('Inspect',()=>inspectDialog(r)));});
@@ -89,5 +91,6 @@ function download(key){let headers,rows;
 }
 document.querySelectorAll('[data-export]').forEach(b=>b.addEventListener('click',()=>download(b.dataset.export)));
 $('welcome-guide-open').addEventListener('click',()=>$('open-guide').click());
+refreshReport=PortfolioReports.mount($('report-workbench'),{brand:'NestLedger',datasets:[{key:'bills',name:'Electricity bill ledger',headers:['Month','Usage (kWh)','Amount (INR)','Due date','Status'],dateIndex:3,dateLabel:'due date',rows:()=>state.bills.map(b=>[b.period,b.units,b.amount,b.due,b.paid?'Paid':'Unpaid']),format:{2:PortfolioReports.money},summary:rows=>[['Bills',rows.length],['Usage (kWh)',rows.reduce((n,r)=>n+r[1],0)],['Total',PortfolioReports.money(rows.reduce((n,r)=>n+r[2],0))],['Unpaid',PortfolioReports.money(rows.filter(r=>r[4]==='Unpaid').reduce((n,r)=>n+r[2],0))]]}]});
 render();
 })();
