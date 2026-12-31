@@ -62,7 +62,7 @@ Enter illustrative billing periods, kWh, amounts and due dates. Mark a sample bi
 
 ## Reset and privacy
 
-Use Reset data in the page header to restore the initial sample records. Never enter a real home address, measured floor plan, real contacts, keys, actual utility accounts, or private serial numbers. The system does not perform payments, schedule real providers or offer electrical/appliance repair instructions. Seek qualified professional help and manufacturer guidance for actual issues.
+Use Reset data in the page header to restore the initial sample records. If the records saved in this browser cannot be read, the page opens with the sample records and a notice says so. The saved ones stay in the browser until your next change or a reset replaces them. A record that names a room which no longer exists is kept and shows **Unknown room**. Never enter a real home address, measured floor plan, real contacts, keys, actual utility accounts, or private serial numbers. The system does not perform payments, schedule real providers or offer electrical/appliance repair instructions. Seek qualified professional help and manufacturer guidance for actual issues.
 
 
 ## Workspace access and appointments

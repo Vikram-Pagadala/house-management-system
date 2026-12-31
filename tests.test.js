@@ -111,3 +111,17 @@ test('dashboard charts use current fixture, issue and electricity records',()=>{
 });
 
 require('./workspace.test.cjs');
+const stored=v=>({getItem:()=>v});
+const damaged=change=>{const s=M.seed();change(s);return JSON.stringify(s);};
+const TABLES=['rooms','appliances','issues','reminders','parts','services','bills','maintenance','history'];
+test('saved records the dashboard cannot show fall back to the samples and say so',()=>{
+ const cases={'malformed JSON':'{"rooms":','no object':'null','a fixture count missing':damaged(s=>{s.rooms[0].fixtures.Fans=[2];}),'fixtures not an array':damaged(s=>{s.rooms[0].fixtures.Fans=2;}),'more working than recorded':damaged(s=>{s.rooms[0].fixtures.Fans=[1,2];}),'no fixtures':damaged(s=>{delete s.rooms[0].fixtures;}),'a bill without a month':damaged(s=>{delete s.bills[0].period;}),'a numeric billing month':damaged(s=>{s.bills[0].period=202611;})};
+ for(const k of TABLES){cases['no '+k]=damaged(s=>{delete s[k];});for(const row of [null,5,'x'])cases[JSON.stringify(row)+' in '+k]=damaged(s=>{s[k].push(row);});}
+ for(const [name,value] of Object.entries(cases)){let told=0;assert.deepEqual(M.load(stored(value),()=>told++),M.seed(),name);assert.equal(told,1,name);}
+});
+test('usable saved records, a first visit and blocked storage give no fallback notice',()=>{
+ const never=()=>assert.fail('no fallback expected');
+ const gone=M.seed();for(const k of ['appliances','issues','reminders','maintenance'])gone[k][0].roomId='R-99';
+ assert.deepEqual(M.load(stored(JSON.stringify(gone)),never),gone);assert.deepEqual(M.load(stored(null),never),M.seed());
+ assert.deepEqual(M.load({getItem(){throw Error('blocked');}},never),M.seed());
+});
