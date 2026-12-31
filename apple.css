@@ -89,7 +89,7 @@ html[data-theme=dark] main :is(.ws-panel,.ws-entry){background:var(--app-surface
 html[data-theme=dark] main :is(.ws-count,.ws-status-pill,.ws-stepbar a){background:var(--app-soft);color:var(--app-text);border-color:var(--ux-edge)}
 html[data-theme=dark] main .ws-stepbar a span{color:var(--app-muted)}
 main .wf-dialog :is(label,.wf-status){color:var(--wf-text)}
-dialog[open]:not(.apple-detail){max-height:calc(100dvh - 24px);max-width:calc(100vw - 24px);overflow:auto}
+dialog[open]:not(.apple-detail){max-height:calc(100dvh - 24px);overflow:auto}
 .apple-dialog.apple-detail{max-width:100vw}
 .wf-dialog .wf-form,.wf-dialog .wf-list li{border-color:color-mix(in srgb,var(--wf-muted) 22%,var(--wf-surface))}
 .wf-dialog :is(.wf-actions,.wf-tabs){min-width:0}
