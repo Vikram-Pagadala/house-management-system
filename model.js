@@ -62,7 +62,10 @@ function dashboardData(s){
 }
 function csv(headers,rows){const escape=v=>{let x=String(v??'');if(/^[\s]*[=+@-]/.test(x)||/^[\t\r\n]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';};return [headers,...rows].map(r=>r.map(escape).join(',')).join('\r\n')+'\r\n';}
 const TABLES=['rooms','appliances','issues','reminders','parts','services','bills','maintenance','history'];
-function load(storage,onUnusable){let saved=null;try{saved=storage.getItem(KEY);const x=JSON.parse(saved);if(x&&Number.isSafeInteger(x.nextId)&&x.nextId>=100&&TABLES.every(k=>Array.isArray(x[k])&&x[k].every(r=>r&&typeof r==='object'))&&x.bills.every(b=>typeof b.period==='string')&&x.rooms.length&&x.rooms.every(r=>r&&typeof r.name==='string'&&r.name.trim()&&TYPES.includes(r.type)&&FIXTURES.every(k=>Array.isArray(r.fixtures?.[k])&&r.fixtures[k].length===2&&r.fixtures[k].every(Number.isInteger)&&r.fixtures[k][0]>=r.fixtures[k][1]&&r.fixtures[k][1]>=0)))return x;}catch{}if(saved!==null)onUnusable?.();return seed();}
+const validFixture=f=>Array.isArray(f)&&f.length===2&&f.every(Number.isInteger)&&f[0]>=f[1]&&f[1]>=0;
+// `money` throws on a value outside its limits, and rounds to whole paise: a saved value was rounded already.
+const validBill=b=>typeof b.period==='string'&&[b.units,b.amount].every(v=>typeof v==='number'&&money(v,'Saved value')===v);
+function load(storage,onUnusable){let saved=null;try{saved=storage.getItem(KEY);const x=JSON.parse(saved);if(x&&Number.isSafeInteger(x.nextId)&&x.nextId>=100&&TABLES.every(k=>Array.isArray(x[k])&&x[k].every(r=>r&&typeof r==='object'))&&x.bills.every(validBill)&&x.rooms.length&&x.rooms.every(r=>r&&typeof r.name==='string'&&r.name.trim()&&TYPES.includes(r.type)&&FIXTURES.every(k=>r.fixtures?.[k])&&Object.values(r.fixtures).every(validFixture)))return x;}catch{}if(saved!==null)onUnusable?.();return seed();}
 function save(storage,s){try{storage.setItem(KEY,JSON.stringify(s));return true;}catch{return false;}}
 const api={seed,load,save,room,addRoom,inspect,addAppliance,addIssue,resolveIssue,addReminder,completeReminder,addPart,setPart,addService,setService,addMaintenance,matchesMaintenance,addBill,payBill,metrics,dashboardData,csv,date,today,FIXTURES,CONDITIONS,TYPES,PRIORITIES,SERVICES,TOOLS};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NestLedger=api;
