@@ -41,7 +41,7 @@ function findId(s,key,editId,prefix){return editId?find(s,key,editId).id:id(s,pr
 function replace(s,key,row){const i=s[key].findIndex(x=>x.id===row.id);if(i<0)s[key].push(row);else s[key][i]=row;}
 function addIssue(s,f){room(s,f.roomId);require(PRIORITIES.includes(f.priority),'Choose a priority.');const r={id:id(s,'I'),roomId:f.roomId,item:text(f.item,'Affected item'),description:text(f.description,'Observation',180),priority:f.priority,status:'Open'};s.issues.push(r);event(s,'Issue','Opened: '+r.item);return r;}
 function resolveIssue(s,i){const row=find(s,'issues',i);require(row.status==='Open','Issue already resolved.');row.status='Resolved';event(s,'Issue','Resolved: '+row.item);}
-function addReminder(s,f){room(s,f.roomId);require(date(f.due),'Choose a valid due date.');const interval=Number(f.interval);require(Number.isInteger(interval)&&interval>=1&&interval<=365,'Interval must be 1–365 days.');const row={id:id(s,'C'),roomId:f.roomId,title:text(f.title,'Reminder'),due:f.due,interval};s.reminders.push(row);event(s,'Reminder','Created '+row.title);return row;}
+function addReminder(s,f){room(s,f.roomId);require(date(f.due),'Choose a valid due date.');const interval=Number(f.interval);require(validInterval(interval),'Interval must be 1–365 days.');const row={id:id(s,'C'),roomId:f.roomId,title:text(f.title,'Reminder'),due:f.due,interval};s.reminders.push(row);event(s,'Reminder','Created '+row.title);return row;}
 function completeReminder(s,i,on=today()){const r=find(s,'reminders',i);require(date(on),'Invalid completion date.');const next=new Date(on+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+r.interval);const due=next.toISOString().slice(0,10);require(date(due),'Resulting due date is out of range.');r.due=due;event(s,'Reminder','Completed: '+r.title,on);}
 function addPart(s,f){const row={id:id(s,'P'),item:text(f.item,'Part'),model:text(f.model,'Sample model',45),reference:text(f.reference,'Compatibility/manual reference',140),status:'To confirm'};s.parts.push(row);event(s,'Part','Added '+row.item);return row;}
 function setPart(s,i,status){require(['To confirm','Confirmed by professional','Purchased'].includes(status),'Invalid checklist status.');const row=find(s,'parts',i);require(status!=='Purchased'||row.status!=='To confirm','Confirm compatibility with a professional first.');row.status=status;event(s,'Part',row.item+': '+status);}
@@ -62,7 +62,14 @@ function dashboardData(s){
 }
 function csv(headers,rows){const escape=v=>{let x=String(v??'');if(/^[\s]*[=+@-]/.test(x)||/^[\t\r\n]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';};return [headers,...rows].map(r=>r.map(escape).join(',')).join('\r\n')+'\r\n';}
 const TABLES=['rooms','appliances','issues','reminders','parts','services','bills','maintenance','history'];
-function load(storage){try{const x=JSON.parse(storage.getItem(KEY));if(x&&Number.isSafeInteger(x.nextId)&&x.nextId>=100&&TABLES.every(k=>Array.isArray(x[k]))&&x.rooms.length&&x.rooms.every(r=>r&&typeof r.name==='string'&&r.name.trim()&&TYPES.includes(r.type)&&FIXTURES.every(k=>Array.isArray(r.fixtures?.[k])&&r.fixtures[k].length===2&&r.fixtures[k].every(Number.isInteger)&&r.fixtures[k][0]>=r.fixtures[k][1]&&r.fixtures[k][1]>=0)))return x;}catch{}return seed();}
+const validFixture=f=>Array.isArray(f)&&f.length===2&&f.every(Number.isInteger)&&f[0]>=f[1]&&f[1]>=0;
+// `money` throws on a value outside its limits, and rounds to whole paise: a saved value was rounded already.
+const validBill=b=>[b.units,b.amount].every(v=>money(v,'Saved value')===v);
+const validInterval=n=>Number.isInteger(n)&&n>=1&&n<=365;
+// Every function here writes a row with all its fields, and with the types that the sample rows have.
+const validRow=(row,sample)=>row&&Object.keys(sample).every(k=>typeof row[k]===typeof sample[k]);
+function validState(x){const samples=seed();return x&&Number.isSafeInteger(x.nextId)&&x.nextId>=100&&TABLES.every(k=>Array.isArray(x[k])&&x[k].every(r=>validRow(r,samples[k][0])))&&x.bills.every(validBill)&&x.reminders.every(r=>validInterval(r.interval))&&x.rooms.length&&x.rooms.every(r=>r.name.trim()&&TYPES.includes(r.type)&&FIXTURES.every(k=>r.fixtures?.[k])&&Object.values(r.fixtures).every(validFixture));}
+function load(storage,onUnusable){let saved=null;try{saved=storage.getItem(KEY);const x=JSON.parse(saved);if(validState(x))return x;}catch{}if(saved!==null)onUnusable?.();return seed();}
 function save(storage,s){try{storage.setItem(KEY,JSON.stringify(s));return true;}catch{return false;}}
 const api={seed,load,save,room,addRoom,inspect,addAppliance,addIssue,resolveIssue,addReminder,completeReminder,addPart,setPart,addService,setService,addMaintenance,matchesMaintenance,addBill,payBill,metrics,dashboardData,csv,date,today,FIXTURES,CONDITIONS,TYPES,PRIORITIES,SERVICES,TOOLS};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NestLedger=api;

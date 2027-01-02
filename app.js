@@ -1,12 +1,13 @@
 (function(){
 'use strict';
 const M=window.NestLedger, storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
-let state=M.load(storage),selected='R-01',handler,timeout;
 const $=id=>document.getElementById(id);
+let state=M.load(storage,()=>{$('fallback-note').hidden=false;}),selected='R-01',handler,timeout;
+function save(){const ok=M.save(storage,state);if(ok)$('fallback-note').hidden=true;return ok;}
 const rupee=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 function el(tag,content,cls){const n=document.createElement(tag);if(content!==undefined)n.textContent=content;if(cls)n.className=cls;return n;}
 function notice(message){$('toast').textContent=message;clearTimeout(timeout);timeout=setTimeout(()=>$('toast').textContent='',4500);}
-function change(fn,message){try{fn();const ok=M.save(storage,state);render();notice(message+(ok?'':' · saved only until reload'));globalThis.PortfolioMotion?.feedback($('toast'),ok?'success':'info');}catch(error){notice(error.message);globalThis.PortfolioMotion?.feedback($('toast'),'error');}}
+function change(fn,message){try{fn();const ok=save();render();notice(message+(ok?'':' · saved only until reload'));globalThis.PortfolioMotion?.feedback($('toast'),ok?'success':'info');}catch(error){notice(error.message);globalThis.PortfolioMotion?.feedback($('toast'),'error');}}
 function btn(label,fn,cls='secondary small'){const b=el('button',label,cls);b.type='button';b.addEventListener('click',fn);return b;}
 function opt(value,label=value){const o=el('option',label);o.value=value;return o;}
 function select(values,current){const s=el('select');values.forEach(v=>s.append(Array.isArray(v)?opt(v[0],v[1]):opt(v)));if(current!==undefined)s.value=current;return s;}
@@ -77,11 +78,11 @@ $('add-maintenance').addEventListener('click',()=>dialog('Record sample service 
 $('add-part').addEventListener('click',()=>dialog('Add part purchase checklist item',()=>{field('item','Part description');field('model','Sample model');field('reference','Compatibility or manufacturer manual reference to confirm');},data=>M.addPart(state,data)));
 $('add-service').addEventListener('click',()=>dialog('Add sample service directory entry',()=>{field('category','Service category','select',M.SERVICES);field('name','Provider name (must begin Sample)','text',[],'Sample ');field('area','Illustrative area (no real address)');field('reference','Example reference, no contact details','text',[],'',false);},data=>M.addService(state,data)));
 $('add-bill').addEventListener('click',()=>dialog('Add sample electricity bill',()=>{field('period','Billing month','month');field('units','Electricity usage (kWh)','number');field('amount','Amount (INR)','number');field('due','Due date','date',[],M.today());},data=>M.addBill(state,data)));
-$('form').addEventListener('submit',e=>{e.preventDefault();try{handler(Object.fromEntries(new FormData($('form'))));const ok=M.save(storage,state);$('dialog').close();render();notice(ok?'Demo record saved':'Saved only until reload');}catch(error){$('form-error').textContent=error.message;}});
+$('form').addEventListener('submit',e=>{e.preventDefault();try{handler(Object.fromEntries(new FormData($('form'))));const ok=save();$('dialog').close();render();notice(ok?'Demo record saved':'Saved only until reload');}catch(error){$('form-error').textContent=error.message;}});
 for(const k of ['close','cancel'])$(k).addEventListener('click',()=>$('dialog').close());
 document.querySelectorAll('[data-room]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.room;renderDetail();}));
 document.querySelectorAll('[data-trigger]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.trigger).click()));
-$('reset').addEventListener('click',()=>{if(confirm('Restore all sample records and discard your local changes?')){state=M.seed();selected='R-01';M.save(storage,state);render();notice('Sample records restored');window.dispatchEvent?.(new Event('workspace:reset'));}});
+$('reset').addEventListener('click',()=>{if(confirm('Restore all sample records and discard your local changes?')){state=M.seed();selected='R-01';save();render();notice('Sample records restored');window.dispatchEvent?.(new Event('workspace:reset'));}});
 function download(key){let headers,rows;
   if(key==='rooms'){headers=['Room','Type','Access',...M.FIXTURES.flatMap(f=>[f+' total',f+' working'])];rows=state.rooms.map(r=>[r.name,r.type,r.access,...M.FIXTURES.flatMap(f=>r.fixtures[f])]);}
   else if(key==='appliances'){headers=['Item','Room','Sample model','Warranty','Condition','Manual','Part'];rows=state.appliances.map(a=>[a.name,rn(a.roomId),a.model,a.warranty,a.condition,a.manual,a.part]);}
