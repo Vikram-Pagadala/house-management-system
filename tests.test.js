@@ -131,6 +131,27 @@ test('a damaged fixture entry or bill falls back once, changes nothing that is s
   assert.deepEqual(M.metrics(s),M.metrics(M.seed()),name);assert.deepEqual(M.dashboardData(s),M.dashboardData(M.seed()),name);
  }
 });
+// The page itself, on elements that turn what they show into text, as a browser does.
+function firstRender(value){
+ const ids=new Map(),make=()=>{let own='';const n={children:[],dataset:{},style:{},hidden:true,classList:{toggle(){}},setAttribute(){},addEventListener(){},append(...x){n.children.push(...x);},replaceChildren(...x){own='';n.children=x;},get textContent(){return own+n.children.map(c=>c.textContent).join(' ');},set textContent(v){own=String(v);}};return n;};
+ const $=id=>ids.get(id)??ids.set(id,make()).get(id),values=new Map([['nestledger-demo-v1',value]]);
+ const page={NestLedger:M,document:{getElementById:$,createElement:make,querySelectorAll:()=>[]},localStorage:{getItem:k=>values.get(k)??null,setItem:()=>assert.fail('the first render wrote')},PortfolioReports:{mount:()=>()=>{}}};
+ page.window=page;require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8'),page);
+ return {notice:!$('fallback-note').hidden,room:$('room-details').textContent,last:$('history-rows').textContent};
+}
+test('a field of another type in any saved row falls back once, changes nothing that is stored and still draws',()=>{
+ const samples=firstRender(JSON.stringify(M.seed())),wrong={string:[5,true],number:['5',true],boolean:['true',1],object:[5,'x']};
+ assert.equal(samples.notice,false);assert.match(samples.room,/Living room · None/);
+ for(const k of TABLES)for(const field of Object.keys(M.seed()[k][0]))for(const bad of [{toString:null,valueOf:null},{},[],null,undefined,...wrong[typeof M.seed()[k][0][field]]]){
+  const name=k+'.'+field+' '+JSON.stringify(bad),value=damaged(s=>{s[k][0][field]=bad;});let told=0;
+  assert.deepEqual(M.load(stored(value),()=>told++),M.seed(),name);assert.equal(told,1,name);assert.deepEqual(firstRender(value),{...samples,notice:true},name);
+ }
+ for(const bad of [0,366,1.5])assert.equal(firstRender(damaged(s=>{s.reminders[0].interval=bad;})).notice,true,'interval '+bad);
+});
+test('usable saved records are drawn, with rooms that no longer exist',()=>{
+ const shown=firstRender(damaged(s=>{s.rooms[0].access='Own hallway';s.issues[0].roomId='R-99';s.history.push({date:'2027-01-02',type:'Note',description:'Kept'});}));
+ assert.equal(shown.notice,false);assert.match(shown.room,/Own hallway/);assert.match(shown.last,/Kept/);
+});
 test('usable saved records, a first visit and blocked storage give no fallback notice',()=>{
  const never=()=>assert.fail('no fallback expected');
  const gone=M.seed();for(const k of ['appliances','issues','reminders','maintenance'])gone[k][0].roomId='R-99';
